@@ -22,6 +22,7 @@ def create_app(config_object=Config) -> Flask:
     app.extensions["detector"] = PhoneDetector(
         mode=app.config["DETECTOR_MODE"],
         model_path=app.config["YOLO_MODEL_PATH"],
+        onnx_model_path=app.config["ONNX_MODEL_PATH"],
         confidence_threshold=app.config["CONFIDENCE_THRESHOLD"],
         imgsz=app.config["YOLO_IMGSZ"],
     )

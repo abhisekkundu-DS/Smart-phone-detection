@@ -188,9 +188,10 @@ All settings in [`config.py`](config.py) can be overridden via environment varia
 | `SECRET_KEY` | `dev-phonedetect-secret-key` | Flask session secret (override in production) |
 | `FLASK_DEBUG` | `false` (`true` in `run.py`) | Enable/disable Flask debug mode & reloader |
 | `PORT` | `5000` | Server port |
-| `DETECTOR_MODE` | `auto` | `auto` (YOLO if weights exist, else mock), `yolo`, or `mock` |
-| `YOLO_MODEL_PATH` | `model/best_100-epoches.pt` | Path to YOLO `.pt` weights |
-| `YOLO_IMGSZ` | `416` | Inference image size (lowered from 640 for 8 GB RAM) |
+| `DETECTOR_MODE` | `auto` | `auto` (prefers ONNX, then YOLO `.pt`, else mock), `onnx`, `yolo`, or `mock` |
+| `ONNX_MODEL_PATH` | `model/best_100-epoches.onnx` | Exported simplified ONNX model (12.1 MB, `imgsz=320`) |
+| `YOLO_MODEL_PATH` | `model/best_100-epoches.pt` | Fallback PyTorch YOLO `.pt` weights |
+| `YOLO_IMGSZ` | `320` | Inference image size (exported ONNX uses `320×320`) |
 | `CONFIDENCE_THRESHOLD` | `0.7` | Default minimum confidence threshold (`70%`) |
 | `MAX_SNAPSHOTS` | `30` | Maximum snapshots retained in `instance/snapshots.json` |
 | `DEFAULT_SHIFT_HOURS` | `2` | Default shift interval (`1`, `2`, `4`, `6`, or `8`) |
@@ -247,9 +248,18 @@ All settings in [`config.py`](config.py) can be overridden via environment varia
 
 ---
 
+## Latency & Hardware Benchmarks
+
+| Environment | Hardware | Backend & Input Size | Avg Model Inference | Notes |
+| :--- | :--- | :--- | :---: | :--- |
+| **Local** | 12th Gen Intel Core i5-12450H (CPU) | `onnxruntime` (`imgsz=320`) | **`13.46 ms`** | Measured across 5 runs after 1 warmup (`14.19, 13.35, 13.33, 13.17, 13.25 ms`) on a `480×360` JPEG |
+| **Cloud (Railway)** | Shared CPU container | `onnxruntime` (`imgsz=320`) | Higher than local | Shared vCPU + browser-to-server HTTP round trip add latency |
+
+---
+
 ## Testing
 
-Run the automated test suite (`14` unit and integration tests covering all pages, pure-HTML form actions, shift/monthly aggregation, threshold API, review workflow, confusion matrix calculations, and custom YOLO inference):
+Run the automated test suite (`14` unit and integration tests covering all pages, pure-HTML form actions, shift/monthly aggregation, threshold API, review workflow, confusion matrix calculations, and ONNX Runtime inference):
 
 ```bash
 .venv/bin/python -m pytest -v
@@ -257,14 +267,15 @@ Run the automated test suite (`14` unit and integration tests covering all pages
 
 ---
 
-## Production Deployment Notes
+## Production Deployment (Railway / Gunicorn)
 
-1. **Serve over HTTPS** — Browsers block `navigator.mediaDevices.getUserMedia(...)` on non-localhost plain HTTP URLs.
-2. **Use a single-worker threaded WSGI server** — Avoids loading multiple copies of the YOLO model into RAM and prevents cross-process race conditions on local JSON files:
+1. **Lightweight ONNX stack** — [`requirements.txt`](requirements.txt) uses `onnxruntime` + `opencv-python-headless` + `gunicorn` (no full `torch` / `ultralytics`, and avoids `libGL.so.1` crashes on headless Linux servers).
+2. **Real inference (never mock)** — Set `DETECTOR_MODE=onnx` and `FLASK_DEBUG=false` in Railway environment variables. With `DETECTOR_MODE=onnx`, missing weights fail fast instead of silently falling back to mock mode.
+3. **Python version & start command** — [`.python-version`](.python-version) pins Python **`3.12`**. Both [`Procfile`](Procfile) and [`railway.json`](railway.json) define the single-worker threaded Gunicorn start command (`run.py` exposes module-level `app`):
    ```bash
-   FLASK_DEBUG=false pip install gunicorn
-   gunicorn -w 1 --threads 4 -b 0.0.0.0:5000 run:app
+   gunicorn run:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120
    ```
-3. **Install ML dependencies** — Add `ultralytics` (and `torch` CPU/GPU wheels) to your server environment so `DETECTOR_MODE="auto"` does not fall back to `mock`.
-4. **Persist `instance/`** — Mount a persistent volume to `PHONEDETECT_DATA_DIR` on Docker/cloud hosts so snapshots, reviews, and shift history survive restarts.
-5. **Security** — Set a strong `SECRET_KEY` environment variable and place the app behind authentication if exposing it publicly.
+   *(If Railpack ignores `Procfile`, Railway uses `railway.json` or the `RAILPACK_START_CMD` / Start Command setting in Service Settings.)*
+4. **HTTPS required for webcam** — Browsers block `navigator.mediaDevices.getUserMedia(...)` on non-localhost plain HTTP URLs; Railway serves HTTPS automatically.
+5. **Persist `instance/`** — Mount a persistent volume to `PHONEDETECT_DATA_DIR` so snapshots, reviews, and shift history survive restarts.
+6. **Security** — Set a strong `SECRET_KEY` environment variable and place the app behind authentication if exposing it publicly.

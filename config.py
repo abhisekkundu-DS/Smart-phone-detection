@@ -19,13 +19,18 @@ class Config:
     MAX_SNAPSHOTS = int(os.environ.get("MAX_SNAPSHOTS", 30))
     DEFAULT_SHIFT_HOURS = int(os.environ.get("DEFAULT_SHIFT_HOURS", 2))
 
-    # Detection settings (tuned for low RAM / small-frame processing)
-    # Modes: "auto" (uses YOLO if model exists else mock), "yolo", "mock"
+    # Detection settings (ONNX Runtime preferred for lightweight production deploys)
+    # Modes: "auto" (prefers ONNX, then YOLO .pt, else mock), "onnx", "yolo", "mock"
     DETECTOR_MODE = os.environ.get("DETECTOR_MODE", "auto")
-    YOLO_MODEL_PATH = os.environ.get("YOLO_MODEL_PATH", str(BASE_DIR / "model" / "best_100-epoches.pt"))
-    YOLO_IMGSZ = int(os.environ.get("YOLO_IMGSZ", 416))
+    ONNX_MODEL_PATH = os.environ.get(
+        "ONNX_MODEL_PATH", str(BASE_DIR / "model" / "best_100-epoches.onnx")
+    )
+    YOLO_MODEL_PATH = os.environ.get(
+        "YOLO_MODEL_PATH", str(BASE_DIR / "model" / "best_100-epoches.pt")
+    )
+    YOLO_IMGSZ = int(os.environ.get("YOLO_IMGSZ", 320))
     CONFIDENCE_THRESHOLD = float(os.environ.get("CONFIDENCE_THRESHOLD", 0.7))
-    SNAPSHOT_MIN_CONFIDENCE = float(os.environ.get("SNAPSHOT_MIN_CONFIDENCE", 0.6))
+    SNAPSHOT_MIN_CONFIDENCE = float(os.environ.get("SNAPSHOT_MIN_CONFIDENCE", 0.7))
     SNAPSHOT_COOLDOWN_MS = int(os.environ.get("SNAPSHOT_COOLDOWN_MS", 1500))
 
 

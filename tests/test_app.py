@@ -342,30 +342,32 @@ def test_html_form_review_submission_and_filters(client):
     assert clear_snaps_res.status_code == 200
 
 
-def test_custom_yolo_model_loads_and_infers(tmp_path):
-    class YoloTestConfig(Config):
+def test_custom_onnx_model_loads_and_infers(tmp_path):
+    class OnnxTestConfig(Config):
         TESTING = True
         DATA_DIR = tmp_path
         SNAPSHOTS_FILE = tmp_path / "snapshots.json"
         SHIFTS_FILE = tmp_path / "shift_stats.json"
 
-    flask_app = create_app(YoloTestConfig)
-    assert flask_app.extensions["detector"].model_path.endswith("best_100-epoches.pt")
-    assert flask_app.extensions["detector"].confidence_threshold == 0.7
-    with flask_app.test_client() as yolo_client:
-        health = yolo_client.get("/api/health").get_json()
-        assert health["detector_mode"] == "yolo"
+    flask_app = create_app(OnnxTestConfig)
+    detector = flask_app.extensions["detector"]
+    assert detector.active_mode == "onnx"
+    assert detector.onnx_model_path.endswith("best_100-epoches.onnx")
+    assert detector.confidence_threshold == 0.7
+    with flask_app.test_client() as onnx_client:
+        health = onnx_client.get("/api/health").get_json()
+        assert health["detector_mode"] == "onnx"
 
         buf = io.BytesIO()
         Image.new("RGB", (320, 240), color=(0, 0, 0)).save(buf, format="JPEG")
         data_url = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
-        res = yolo_client.post(
+        res = onnx_client.post(
             "/api/detect",
             json={"image": data_url, "width": 320, "height": 240},
         )
         assert res.status_code == 200
         payload = res.get_json()
-        assert payload["mode"] == "yolo"
+        assert payload["mode"] == "onnx"
         assert isinstance(payload["detections"], list)
         assert payload["inference_ms"] >= 0

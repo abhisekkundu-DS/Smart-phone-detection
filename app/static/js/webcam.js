@@ -135,7 +135,7 @@
       let image = null;
       let reqW = canvas.width;
       let reqH = canvas.height;
-      if (mode === 'yolo' && webcam.videoWidth > 0) {
+      if (mode !== 'mock' && webcam.videoWidth > 0) {
         reqW = Math.min(480, webcam.videoWidth);
         reqH = Math.max(1, Math.round((webcam.videoHeight / webcam.videoWidth) * reqW));
         cap.width = reqW;
