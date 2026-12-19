@@ -1,0 +1,28 @@
+<!-- Left Navigation Sidebar -->
+<aside class="left-nav" aria-label="Primary Navigation">
+  <div class="left-nav-section">
+    <div class="left-nav-label">Workspace</div>
+    <a href="{{ url_for('pages.index') }}" class="left-nav-item {% if active_page == 'home' %}active{% endif %}">
+      <span>Live Detection</span>
+    </a>
+    <a href="{{ url_for('pages.dashboard') }}" class="left-nav-item {% if active_page == 'dashboard' %}active{% endif %}">
+      <span>Shift Dashboard</span>
+    </a>
+
+    <div class="left-nav-label left-nav-label-spaced">Model Review</div>
+    <a href="{{ url_for('pages.review') }}" class="left-nav-item {% if active_page == 'review' %}active{% endif %}">
+      <span>Review Detections</span>
+    </a>
+    <a href="{{ url_for('pages.review_dashboard') }}" class="left-nav-item {% if active_page == 'review_dashboard' %}active{% endif %}">
+      <span>Review Dashboard</span>
+    </a>
+  </div>
+
+  <div class="left-nav-footer">
+    <div class="left-nav-mode">
+      <span class="left-nav-mode-title">Model Engine</span>
+      <span class="left-nav-mode-pill">{{ detector_mode | upper }}</span>
+    </div>
+    <p class="left-nav-note">Low-RAM small-batch mode active</p>
+  </div>
+</aside>

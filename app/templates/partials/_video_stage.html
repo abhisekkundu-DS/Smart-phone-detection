@@ -1,0 +1,85 @@
+<!-- Main Video Area -->
+<main class="video-section">
+  <div class="video-wrapper">
+    <video id="webcam" autoplay playsinline muted></video>
+    <canvas id="overlayCanvas"></canvas>
+
+    <div class="video-placeholder" id="placeholder">
+      <div class="placeholder-icon">AI</div>
+      <p class="placeholder-text">
+        Deploy AI that understands context and detects mobile phones in real-time.
+      </p>
+      <button class="start-btn" id="startBtn" type="button">
+        Start Detection
+      </button>
+    </div>
+
+    <div class="detection-alert" id="detectionAlert">
+      <span id="detectionAlertText">Mobile Phone Detected</span>
+    </div>
+  </div>
+
+  <div class="controls-bar">
+    <button class="btn btn-danger" id="stopBtn" type="button" disabled>Stop Camera</button>
+    <button class="btn" id="snapshotBtn" type="button" disabled>Manual Snapshot</button>
+    <form method="post" action="{{ url_for('pages.reset_stats_form') }}" class="inline-form">
+      <button class="btn" id="resetStatsBtn" type="submit">Reset Stats</button>
+    </form>
+    <form method="post" action="{{ url_for('pages.set_threshold_form') }}" class="inline-form">
+      <label class="shift-select-label" for="thresholdSelect">Accuracy Threshold</label>
+      <select class="shift-select" id="thresholdSelect" name="threshold" aria-label="Accuracy threshold">
+        {% for val in threshold_options %}
+          <option value="{{ '%.2f' | format(val) }}" {% if (confidence_threshold - val) | abs < 0.01 %}selected{% endif %}>
+            {{ (val * 100) | round(0) | int }}%
+          </option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-sm">Apply</button>
+    </form>
+    <label class="toggle-group" for="boxToggleCheck">
+      <span>Show Bounding Boxes</span>
+      <input type="checkbox" id="boxToggleCheck" class="css-switch-input" checked>
+      <span class="css-switch"></span>
+    </label>
+  </div>
+
+  <!-- Pure HTML/CSS Shift Detection Graph -->
+  <section class="panel shift-panel">
+    <div class="shift-header">
+      <div class="shift-title-group">
+        <div class="panel-title shift-title">Shift Detection Series</div>
+        <div class="shift-meta">
+          <span class="shift-pill">Shift: {{ shift_series.current_shift or '--' }}</span>
+          <span class="shift-pill total">Today: {{ shift_series.total }}</span>
+        </div>
+      </div>
+      <div class="shift-controls">
+        <form method="get" action="{{ url_for('pages.index') }}" class="inline-form">
+          <select class="shift-select" name="hours" aria-label="Shift interval">
+            {% for h in [1, 2, 4, 8] %}
+              <option value="{{ h }}" {% if shift_series.shift_hours == h %}selected{% endif %}>{{ h }}h Shift</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="btn btn-sm">Apply</button>
+        </form>
+        <form method="post" action="{{ url_for('pages.clear_shifts_form') }}" class="inline-form">
+          <input type="hidden" name="hours" value="{{ shift_series.shift_hours }}">
+          <button type="submit" class="btn btn-danger btn-sm">Clear</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="css-bar-chart" id="shiftChartWrap">
+      {% for s in shift_series.shifts %}
+        {% set h_pct = ((s.detections / shift_max) * 100) | round(1) if s.detections > 0 else 0 %}
+        <div class="css-col-item {% if s.is_current %}current-shift{% endif %}" data-tip="{{ s.label }}: {{ s.detections }} detections">
+          <div class="css-col-val">{{ s.detections if s.detections > 0 else '' }}</div>
+          <div class="css-col-track">
+            <div class="css-col-fill {% if s.is_current %}today{% endif %}" style="height: {{ h_pct }}%;"></div>
+          </div>
+          <div class="css-col-label {% if s.is_current %}today-text{% endif %}">{{ s.label }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+</main>

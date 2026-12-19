@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}Detection Review | PhoneDetect AI{% endblock %}
+
+{% block content %}
+<div class="dashboard-page">
+  <div class="dashboard-header">
+    <div>
+      <h1 class="dashboard-title">Model Detection Review</h1>
+      <p class="dashboard-subtitle">Verify whether each detection is a real mobile phone or a wrong detection, and record what was detected.</p>
+    </div>
+    <div class="dashboard-filters">
+      <a href="{{ url_for('pages.review_dashboard') }}" class="btn btn-outline-primary btn-sm">Open Review Dashboard</a>
+    </div>
+  </div>
+
+  <!-- Quick Review Summary -->
+  <section class="kpi-grid">
+    <div class="panel kpi-card">
+      <div class="stat-label">Total Captured</div>
+      <div class="stat-value blue">{{ counts.total }}</div>
+      <div class="kpi-hint">Detections in queue</div>
+    </div>
+    <div class="panel kpi-card">
+      <div class="stat-label">Pending Review</div>
+      <div class="stat-value">{{ counts.pending }}</div>
+      <div class="kpi-hint">Needs verification</div>
+    </div>
+    <div class="panel kpi-card">
+      <div class="stat-label">Confirmed Phone</div>
+      <div class="stat-value green">{{ counts.confirmed }}</div>
+      <div class="kpi-hint">Correct model detections</div>
+    </div>
+    <div class="panel kpi-card">
+      <div class="stat-label">Not a Phone (Wrong)</div>
+      <div class="stat-value danger">{{ counts.wrong }}</div>
+      <div class="kpi-hint">False positives flagged</div>
+    </div>
+  </section>
+
+  <!-- Pure HTML Filter Bar -->
+  <section class="panel review-toolbar">
+    <div class="review-filter-tabs">
+      <a href="{{ url_for('pages.review', status='all', q=search_query) }}" class="filter-chip {% if status_filter == 'all' %}active{% endif %}">All</a>
+      <a href="{{ url_for('pages.review', status='pending', q=search_query) }}" class="filter-chip {% if status_filter == 'pending' %}active{% endif %}">Pending</a>
+      <a href="{{ url_for('pages.review', status='confirmed_phone', q=search_query) }}" class="filter-chip {% if status_filter == 'confirmed_phone' %}active{% endif %}">Confirmed Phone</a>
+      <a href="{{ url_for('pages.review', status='not_phone', q=search_query) }}" class="filter-chip {% if status_filter == 'not_phone' %}active{% endif %}">Not a Phone</a>
+    </div>
+    <form class="review-search-form" method="get" action="{{ url_for('pages.review') }}">
+      <input type="hidden" name="status" value="{{ status_filter }}">
+      <input type="text" class="review-input" name="q" value="{{ search_query }}" placeholder="Search detection ID or wrong detect note…">
+      <button type="submit" class="btn btn-sm">Search</button>
+    </form>
+  </section>
+
+  <!-- Horizontal Line-by-Line Detection Table -->
+  <section class="panel review-table-panel">
+    <div class="review-table-scroll">
+      <table class="review-table">
+        <thead>
+          <tr>
+            <th>Detection ID</th>
+            <th>Snapshot</th>
+            <th>Model Result</th>
+            <th>Is Mobile Phone?</th>
+            <th>What Wrong Detected (if not phone)</th>
+            <th>Review Actions</th>
+          </tr>
+        </thead>
+        <tbody id="reviewTableBody">
+          {% if snapshots %}
+            {% for snap in snapshots %}
+              {% set status = snap.review_status or 'pending' %}
+              {% set form_id = 'review-form-' ~ snap.id %}
+              <tr class="review-row">
+                <td class="col-id">
+                  <div class="det-id-code">{{ snap.id }}</div>
+                  <div class="det-time-sub">{{ snap.timeLabel }} • {{ snap.source }}</div>
+                </td>
+                <td class="col-thumb">
+                  <a href="#preview-{{ snap.id }}" title="Click to zoom">
+                    <img class="review-thumb" src="{{ snap.image }}" alt="Detection {{ snap.id }}" loading="lazy">
+                  </a>
+                  <div class="css-lightbox" id="preview-{{ snap.id }}">
+                    <a href="#" class="css-lightbox-backdrop" aria-label="Close preview"></a>
+                    <img src="{{ snap.image }}" alt="Detection {{ snap.id }}">
+                  </div>
+                </td>
+                <td class="col-model">
+                  <div class="model-label">{{ snap.model_label or 'Smart Phone' }}</div>
+                  <span class="conf-chip">{{ ((snap.confidence or 0) * 100) | round(1) }}%</span>
+                </td>
+                <td class="col-verdict">
+                  <div class="verdict-stack">
+                    {% if status == 'confirmed_phone' %}
+                      <span class="verdict-pill confirmed">Mobile Phone</span>
+                    {% elif status == 'not_phone' %}
+                      <span class="verdict-pill wrong">Not a Phone</span>
+                    {% else %}
+                      <span class="verdict-pill pending">Pending</span>
+                    {% endif %}
+                    <select class="shift-select" name="review_status" form="{{ form_id }}" aria-label="Phone verdict">
+                      <option value="pending" {% if status == 'pending' %}selected{% endif %}>Pending</option>
+                      <option value="confirmed_phone" {% if status == 'confirmed_phone' %}selected{% endif %}>Mobile Phone (Yes)</option>
+                      <option value="not_phone" {% if status == 'not_phone' %}selected{% endif %}>Not a Phone (Wrong)</option>
+                    </select>
+                  </div>
+                </td>
+                <td class="col-wrong">
+                  <div class="wrong-inputs">
+                    <select class="shift-select" name="wrong_category" form="{{ form_id }}" aria-label="Wrongly detected object">
+                      <option value="">-- Select wrong object --</option>
+                      {% for cat in wrong_categories %}
+                        <option value="{{ cat }}" {% if snap.wrong_category == cat %}selected{% endif %}>{{ cat }}</option>
+                      {% endfor %}
+                    </select>
+                    <input
+                      type="text"
+                      class="review-input"
+                      name="review_note"
+                      form="{{ form_id }}"
+                      placeholder="Write what was wrongly detected…"
+                      value="{{ snap.review_note or '' }}"
+                    >
+                  </div>
+                </td>
+                <td class="col-actions">
+                  <form id="{{ form_id }}" method="post" action="{{ url_for('pages.submit_review_form', snap_id=snap.id) }}">
+                    <input type="hidden" name="status_filter" value="{{ status_filter }}">
+                    <input type="hidden" name="search_query" value="{{ search_query }}">
+                    <div class="review-action-group">
+                      <button type="submit" name="quick_action" value="confirmed_phone" class="btn btn-sm btn-quick-phone">Phone</button>
+                      <button type="submit" name="quick_action" value="not_phone" class="btn btn-sm btn-danger">Not Phone</button>
+                      <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+                    </div>
+                  </form>
+                  <div class="save-feedback {% if saved_id == snap.id %}saved{% endif %}">
+                    {% if saved_id == snap.id %}Saved{% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="6" class="review-empty">No detections match this filter. Capture detections on Live Detection first.</td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

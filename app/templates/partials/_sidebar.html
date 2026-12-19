@@ -1,0 +1,87 @@
+<!-- Sidebar Panels -->
+<aside class="sidebar">
+  <div class="panel">
+    <div class="panel-title">Live Statistics</div>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">FPS</div>
+        <div class="stat-value blue" id="fpsValue">0<span class="stat-unit">fps</span></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Detections</div>
+        <div class="stat-value green" id="detectionCount">{{ stats.detections }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Confidence</div>
+        <div class="stat-value" id="confidenceValue">
+          {% if stats.last_confidence is not none %}
+            {{ (stats.last_confidence * 100) | round(1) }}<span class="stat-unit">%</span>
+          {% else %}
+            --<span class="stat-unit">%</span>
+          {% endif %}
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Frames</div>
+        <div class="stat-value" id="frameCount">{{ stats.frames }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Latency Metrics</div>
+    <div class="latency-item">
+      <div class="latency-header">
+        <span class="latency-label">Model Inference</span>
+        <span class="latency-value" id="inferenceLatency">{{ "%.2f" | format(stats.last_inference_ms or 0) }} ms</span>
+      </div>
+      <div class="latency-bar"><div class="latency-fill" id="inferenceBar"></div></div>
+    </div>
+    <div class="latency-item">
+      <div class="latency-header">
+        <span class="latency-label">End-to-End</span>
+        <span class="latency-value" id="e2eLatency">0.00 ms</span>
+      </div>
+      <div class="latency-bar"><div class="latency-fill primary" id="e2eBar"></div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">
+      Detection Snapshots
+      <span id="snapshotCount" class="snapshot-count-pill">{{ snapshots | length }}</span>
+    </div>
+    <div class="gallery-controls">
+      <a href="{{ url_for('api.export_snapshots') }}" class="btn btn-outline-primary btn-sm">Export</a>
+      <form method="post" action="{{ url_for('pages.clear_snapshots_form') }}" class="inline-form">
+        <button type="submit" class="btn btn-danger btn-sm">Clear</button>
+      </form>
+      <a href="{{ url_for('pages.review') }}" class="btn btn-sm" style="margin-left:auto;">Review</a>
+    </div>
+    <div class="gallery-grid" id="galleryGrid">
+      {% if snapshots %}
+        {% for snap in snapshots %}
+          <div class="snapshot-card">
+            <a href="#snap-zoom-{{ snap.id }}" title="Click to preview">
+              <img src="{{ snap.image }}" loading="lazy" alt="Phone snapshot {{ snap.id }}">
+              <span class="snapshot-badge">{{ ((snap.confidence or 0) * 100) | round(1) }}%</span>
+            </a>
+          </div>
+          <div class="css-lightbox" id="snap-zoom-{{ snap.id }}">
+            <a href="#" class="css-lightbox-backdrop" aria-label="Close preview"></a>
+            <img src="{{ snap.image }}" alt="Phone snapshot {{ snap.id }}">
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="gallery-empty" id="galleryEmpty">No snapshots yet. Detected phones will appear here.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Event Log</div>
+    <div class="log-container" id="logContainer">
+      <div class="log-entry">System ready ({{ detector_mode | upper }} mode).</div>
+    </div>
+  </div>
+</aside>

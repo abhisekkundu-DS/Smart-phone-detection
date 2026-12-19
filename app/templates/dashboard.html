@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | PhoneDetect AI{% endblock %}
+
+{% block content %}
+<div class="dashboard-page">
+  <div class="dashboard-header">
+    <div>
+      <h1 class="dashboard-title">Shift &amp; Monthly Analytics</h1>
+      <p class="dashboard-subtitle">Showing {{ dash.month_label }} across {{ dash.shift_hours }}-hour shifts</p>
+    </div>
+    <form class="dashboard-filters" method="get" action="{{ url_for('pages.dashboard') }}">
+      <div class="filter-group">
+        <label class="shift-select-label" for="monthInput">Month</label>
+        <input class="shift-select" type="month" id="monthInput" name="month" value="{{ dash.month }}">
+      </div>
+      <div class="filter-group">
+        <label class="shift-select-label" for="dashShiftSelect">Shift</label>
+        <select class="shift-select" id="dashShiftSelect" name="hours">
+          {% for h in [1, 2, 4, 8] %}
+            <option value="{{ h }}" {% if dash.shift_hours == h %}selected{% endif %}>{{ h }}h Shifts</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-outline-primary btn-sm">Apply</button>
+    </form>
+  </div>
+
+  <!-- KPI Summary Cards -->
+  <section class="kpi-grid">
+    <div class="panel kpi-card">
+      <div class="stat-label">Monthly Detections</div>
+      <div class="stat-value blue">{{ dash.summary.month_total }}</div>
+      <div class="kpi-hint">{{ dash.month_label }} ({{ dash.summary.active_days }} active days)</div>
+    </div>
+    <div class="panel kpi-card">
+      <div class="stat-label">Today's Detections</div>
+      <div class="stat-value green">{{ dash.summary.today_total }}</div>
+      <div class="kpi-hint">Current local day</div>
+    </div>
+    <div class="panel kpi-card">
+      <div class="stat-label">Peak Shift</div>
+      <div class="stat-value">{{ dash.summary.peak_shift.label }}</div>
+      <div class="kpi-hint">{{ dash.summary.peak_shift.detections }} detections</div>
+    </div>
+    <div class="panel kpi-card">
+      <div class="stat-label">Daily Average</div>
+      <div class="stat-value">{{ dash.summary.daily_avg }}</div>
+      <div class="kpi-hint">
+        {% if dash.summary.peak_day.detections > 0 %}
+          Peak: {{ dash.summary.peak_day.date }} ({{ dash.summary.peak_day.detections }})
+        {% else %}
+          Peak day: --
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <!-- 2x2 Pure CSS Charts Grid -->
+  <section class="charts-grid">
+    <!-- 1. Shift Column Series -->
+    <div class="panel chart-card">
+      <div class="chart-card-head">
+        <div class="panel-title chart-card-title">Shift Detection Distribution</div>
+        <span class="shift-pill">{{ dash.shift_hours }}h Shifts</span>
+      </div>
+      <div class="css-bar-chart">
+        {% for s in dash.shift_series %}
+          {% set h_pct = ((s.detections / shift_max) * 100) | round(1) if s.detections > 0 else 0 %}
+          <div class="css-col-item" data-tip="{{ s.label }}: {{ s.detections }} detections">
+            <div class="css-col-val">{{ s.detections if s.detections > 0 else '' }}</div>
+            <div class="css-col-track">
+              <div class="css-col-fill {% if s.label == dash.summary.peak_shift.label and s.detections > 0 %}peak{% endif %}" style="height: {{ h_pct }}%;"></div>
+            </div>
+            <div class="css-col-label">{{ s.label }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- 2. Monthly Daily Vertical Bar Chart -->
+    <div class="panel chart-card">
+      <div class="chart-card-head">
+        <div class="panel-title chart-card-title">Daily Detections in Month</div>
+        <span class="shift-pill total">Day 1 – {{ dash.daily_series | length }}</span>
+      </div>
+      <div class="css-bar-chart daily-bars">
+        {% for d in dash.daily_series %}
+          {% set h_pct = ((d.detections / daily_max) * 100) | round(1) if d.detections > 0 else 0 %}
+          <div class="css-col-item" data-tip="{{ d.date }}: {{ d.detections }} detections">
+            <div class="css-col-track">
+              <div class="css-col-fill {% if d.is_today %}today{% endif %}" style="height: {{ h_pct }}%;"></div>
+            </div>
+            <div class="css-col-label {% if d.is_today %}today-text{% endif %}">
+              {% if d.day == 1 or d.day % 5 == 0 or d.day == (dash.daily_series | length) or d.is_today %}{{ d.day }}{% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- 3. Pure CSS Conic-Gradient Donut Chart -->
+    <div class="panel chart-card">
+      <div class="chart-card-head">
+        <div class="panel-title chart-card-title">Period Distribution (Donut)</div>
+        <span class="shift-pill">6h Blocks</span>
+      </div>
+      <div class="donut-layout">
+        <div class="css-donut-stage">
+          <div class="css-donut" style="background: {{ donut_gradient }};">
+            <div class="css-donut-hole">
+              <strong>{{ period_total }}</strong>
+              <span>TOTAL</span>
+            </div>
+          </div>
+        </div>
+        <div class="donut-legend">
+          {% for p in dash.period_distribution %}
+            {% set pct = ((p.detections / period_total) * 100) | round(0) | int if period_total > 0 else 0 %}
+            <div class="legend-row">
+              <div class="legend-left">
+                <span class="legend-swatch" style="background: {{ period_colors[loop.index0 % (period_colors | length)] }};"></span>
+                <span>{{ p.label }}</span>
+              </div>
+              <span class="legend-val">{{ p.detections }} ({{ pct }}%)</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Pure CSS Horizontal Bar Breakdown -->
+    <div class="panel chart-card">
+      <div class="chart-card-head">
+        <div class="panel-title chart-card-title">Shift Breakdown Comparison</div>
+        <span class="shift-pill">Share %</span>
+      </div>
+      <div class="css-hbar-list">
+        {% for s in dash.shift_series %}
+          {% set bar_pct = ((s.detections / shift_max) * 100) | round(1) if s.detections > 0 else 0 %}
+          {% set share_pct = ((s.detections / dash.summary.month_total) * 100) | round(0) | int if dash.summary.month_total > 0 else 0 %}
+          <div class="css-hbar-row">
+            <span class="css-hbar-label">{{ s.label }}</span>
+            <div class="css-hbar-track">
+              <div class="css-hbar-fill {% if s.label == dash.summary.peak_shift.label and s.detections > 0 %}peak{% endif %}" style="width: {{ bar_pct }}%;"></div>
+            </div>
+            <span class="css-hbar-val">{{ s.detections }} ({{ share_pct }}%)</span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+
+{% block title %}Model Review Dashboard | PhoneDetect AI{% endblock %}
+
+{% block content %}
+<div class="dashboard-page">
+  <div class="dashboard-header">
+    <div>
+      <h1 class="dashboard-title">Model Review Analytics Dashboard</h1>
+      <p class="dashboard-subtitle">Accuracy, false-positive rate, and wrong-detection breakdown generated from human reviews</p>
+    </div>
+    <div class="dashboard-filters">
+      <a href="{{ url_for('pages.review') }}" class="btn btn-outline-primary btn-sm">Review Detections</a>
+      <a href="{{ url_for('pages.review_dashboard') }}" class="btn btn-sm">Refresh</a>
+    </div>
+  </div>
+
+  <!-- Review KPI Cards -->
+  <section class="kpi-grid">
+    <div class="panel kpi-card">
+      <div class="stat-label">Reviewed Detections</div>
+      <div class="stat-value blue">{{ analytics.summary.reviewed_count }}</div>
+      <div class="kpi-hint">{{ analytics.summary.total_detections }} total • {{ analytics.summary.pending_count }} pending</div>
+    </div>
+    <div class="panel kpi-card">
+      <div class="stat-label">Model Accuracy</div>
+      <div class="stat-value green">{{ analytics.summary.accuracy_pct }}%</div>
+      <div class="kpi-hint">False positive rate: {{ analytics.summary.false_positive_pct }}%</div>
+    </div>
+    <div class="panel kpi-card">
+      <div class="stat-label">Confirmed Phones</div>
+      <div class="stat-value green">{{ analytics.summary.confirmed_count }}</div>
+      <div class="kpi-hint">Verified true positives</div>
+    </div>
+    <div class="panel kpi-card">
+      <div class="stat-label">Wrong Detections</div>
+      <div class="stat-value danger">{{ analytics.summary.not_phone_count }}</div>
+      <div class="kpi-hint">Flagged as not a phone</div>
+    </div>
+  </section>
+
+  <!-- Confusion Matrix -->
+  <section class="panel chart-card">
+    <div class="chart-card-head">
+      <div class="panel-title chart-card-title">Confusion Matrix</div>
+      <div class="cm-metrics">
+        <span class="shift-pill">Precision: {{ analytics.summary.precision_pct }}%</span>
+        <span class="shift-pill total">Recall: {{ analytics.summary.recall_pct }}%</span>
+        <span class="shift-pill">F1: {{ analytics.summary.f1_pct }}%</span>
+      </div>
+    </div>
+    <div class="cm-grid-wrap">
+      <div class="cm-table">
+        <div class="cm-corner">Model \ Actual</div>
+        <div class="cm-col-head">Actual: Mobile Phone</div>
+        <div class="cm-col-head">Actual: Not a Phone</div>
+
+        <div class="cm-row-head">Predicted: Mobile Phone</div>
+        <div class="cm-cell tp">
+          <div class="cm-val">{{ analytics.confusion_matrix.tp }}</div>
+          <div class="cm-tag">True Positive (TP)</div>
+        </div>
+        <div class="cm-cell fp">
+          <div class="cm-val">{{ analytics.confusion_matrix.fp }}</div>
+          <div class="cm-tag">False Positive (FP)</div>
+        </div>
+
+        <div class="cm-row-head">Predicted: No Phone</div>
+        <div class="cm-cell fn">
+          <div class="cm-val">{{ analytics.confusion_matrix.fn }}</div>
+          <div class="cm-tag">False Negative (FN)</div>
+        </div>
+        <div class="cm-cell tn">
+          <div class="cm-val">{{ analytics.confusion_matrix.tn }}</div>
+          <div class="cm-tag">True Negative (TN)</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pure CSS Charts -->
+  <section class="charts-grid">
+    <!-- 1. Pure CSS Donut Chart -->
+    <div class="panel chart-card">
+      <div class="chart-card-head">
+        <div class="panel-title chart-card-title">Verdict Distribution (Donut)</div>
+        <span class="shift-pill">Review Outcomes</span>
+      </div>
+      <div class="donut-layout">
+        <div class="css-donut-stage">
+          <div class="css-donut" style="background: {{ donut_gradient }};">
+            <div class="css-donut-hole">
+              <strong>{{ analytics.summary.accuracy_pct }}%</strong>
+              <span>ACCURACY</span>
+            </div>
+          </div>
+        </div>
+        <div class="donut-legend">
+          {% for item in analytics.outcome_distribution %}
+            {% set pct = ((item.count / outcome_total) * 100) | round(0) | int if outcome_total > 0 else 0 %}
+            <div class="legend-row">
+              <div class="legend-left">
+                <span class="legend-swatch" style="background: {{ outcome_colors[loop.index0 % (outcome_colors | length)] }};"></span>
+                <span>{{ item.label }}</span>
+              </div>
+              <span class="legend-val">{{ item.count }} ({{ pct }}%)</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Pure CSS Grouped Bar Chart by Confidence Bucket -->
+    <div class="panel chart-card">
+      <div class="chart-card-head">
+        <div class="panel-title chart-card-title">Accuracy by Confidence Bucket</div>
+        <span class="shift-pill total">Green: Phone • Red: Wrong</span>
+      </div>
+      <div class="css-bar-chart grouped">
+        {% for b in analytics.confidence_buckets %}
+          {% set h_ok = ((b.confirmed / conf_max) * 100) | round(1) if b.confirmed > 0 else 0 %}
+          {% set h_bad = ((b.not_phone / conf_max) * 100) | round(1) if b.not_phone > 0 else 0 %}
+          <div class="css-col-item" data-tip="{{ b.label }}: {{ b.confirmed }} phone, {{ b.not_phone }} wrong">
+            <div class="css-grouped-tracks">
+              <div class="css-col-track">
+                <div class="css-col-fill today" style="height: {{ h_ok }}%;"></div>
+              </div>
+              <div class="css-col-track">
+                <div class="css-col-fill wrong" style="height: {{ h_bad }}%;"></div>
+              </div>
+            </div>
+            <div class="css-col-label">{{ b.label }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Wrongly Detected Breakdown + Audit Table -->
+  <section class="charts-grid">
+    <div class="panel chart-card">
+      <div class="chart-card-head">
+        <div class="panel-title chart-card-title">What Was Wrongly Detected</div>
+        <span class="shift-pill">False Positives</span>
+      </div>
+      {% if analytics.wrong_categories %}
+        <div class="css-hbar-list">
+          {% for cat in analytics.wrong_categories %}
+            {% set w_pct = ((cat.count / wrong_max) * 100) | round(1) %}
+            <div class="css-hbar-row">
+              <span class="css-hbar-label wide">{{ cat.category }}</span>
+              <div class="css-hbar-track wrong-track">
+                <div class="css-hbar-fill wrong" style="width: {{ w_pct }}%;"></div>
+              </div>
+              <span class="css-hbar-val">{{ cat.count }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="review-empty">No wrong detections flagged yet.</div>
+      {% endif %}
+    </div>
+
+    <div class="panel chart-card">
+      <div class="chart-card-head">
+        <div class="panel-title chart-card-title">Wrong Detection Log</div>
+        <span class="shift-pill">{{ analytics.recent_false_positives | length }}</span>
+      </div>
+      <div class="review-table-scroll" style="max-height: 240px; overflow-y: auto;">
+        <table class="review-table" style="min-width: 520px;">
+          <thead>
+            <tr>
+              <th>Detection ID</th>
+              <th>Snapshot</th>
+              <th>Conf</th>
+              <th>Wrong Object</th>
+              <th>Reviewer Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if analytics.recent_false_positives %}
+              {% for fp in analytics.recent_false_positives %}
+                <tr>
+                  <td>
+                    <div class="det-id-code">{{ fp.id }}</div>
+                    <div class="det-time-sub">{{ fp.timeLabel }}</div>
+                  </td>
+                  <td>
+                    <a href="#fp-zoom-{{ fp.id }}">
+                      <img class="review-thumb" style="width:56px;height:40px;" src="{{ fp.image }}" alt="{{ fp.id }}" loading="lazy">
+                    </a>
+                    <div class="css-lightbox" id="fp-zoom-{{ fp.id }}">
+                      <a href="#" class="css-lightbox-backdrop" aria-label="Close preview"></a>
+                      <img src="{{ fp.image }}" alt="{{ fp.id }}">
+                    </div>
+                  </td>
+                  <td><span class="conf-chip">{{ ((fp.confidence or 0) * 100) | round(1) }}%</span></td>
+                  <td><span class="verdict-pill wrong">{{ fp.wrong_category }}</span></td>
+                  <td>{{ fp.review_note }}</td>
+                </tr>
+              {% endfor %}
+            {% else %}
+              <tr><td colspan="5" class="review-empty">No wrong detections flagged yet.</td></tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
