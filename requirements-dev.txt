@@ -1,0 +1,10 @@
+# Development, testing, and model export dependencies
+-r requirements.txt
+
+# Automated tests
+pytest>=8.0.0
+
+# Optional: only needed locally to re-export .pt weights to ONNX
+# ultralytics>=8.3.0
+# onnx>=1.16.0
+# onnxslim>=0.1.0

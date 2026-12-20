@@ -1,6 +1,16 @@
-Flask>=3.0.0
+# Production dependencies for PhoneDetect AI (Python 3.12+, ONNX Runtime CPU)
+# Lightweight stack: intentionally excludes torch/ultralytics and GUI OpenCV
+# to keep container builds fast and avoid libGL.so.1 errors on Linux servers.
+
+# Web Framework & WSGI Server
+Flask>=3.0.0,<4.0.0
+Werkzeug>=3.0.0,<4.0.0
 gunicorn>=22.0.0
-numpy>=1.26.0
+
+# Inference Runtime (ONNX)
+numpy>=1.26.0,<3.0.0
 onnxruntime>=1.19.0
+
+# Image Processing (headless build for servers without libGL)
 opencv-python-headless>=4.10.0
 Pillow>=10.0.0

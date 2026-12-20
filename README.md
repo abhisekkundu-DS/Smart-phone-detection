@@ -102,8 +102,14 @@ mobile-phone/
 ├── run.py                          # Application entry point
 ├── config.py                       # Environment-driven configuration classes
 ├── requirements.txt                # Core Python dependencies
+├── requirements.txt                # Production deps (Flask, gunicorn, onnxruntime, headless OpenCV)
+├── requirements-dev.txt            # Dev/testing deps (pytest + optional ONNX export tools)
+├── Procfile                        # Single-worker threaded Gunicorn start command
+├── railway.json                    # Railway deploy startCommand & /api/health check
+├── .python-version                 # Pinned Python 3.12 for predictable builds
 ├── model/
-│   ├── best_100-epoches.pt         # Active custom YOLOv8n weights (6.3 MB)
+│   ├── best_100-epoches.onnx       # Exported ONNX model used in production (12.1 MB, imgsz=320)
+│   ├── best_100-epoches.pt         # Source custom YOLOv8n weights (6.3 MB)
 │   └── ...                         # Previous training checkpoints
 ├── docs/
 │   └── screenshots/                # Web UI screenshots used in documentation
@@ -157,11 +163,11 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-> **Note:** To enable real YOLO inference on a fresh machine, install `ultralytics` (which includes `torch` and `torchvision`):
+> **Development & tests:** Install dev dependencies with:
 > ```bash
-> pip install ultralytics
+> pip install -r requirements-dev.txt
 > ```
-> If `ultralytics` or weights are missing, `DETECTOR_MODE="auto"` falls back gracefully to `mock` mode.
+> Production runs real **ONNX Runtime** inference (`model/best_100-epoches.onnx`) directly from `requirements.txt` — no `torch` or `ultralytics` installation needed.
 
 ### 2. Run the Server
 
@@ -279,3 +285,12 @@ Run the automated test suite (`14` unit and integration tests covering all pages
 4. **HTTPS required for webcam** — Browsers block `navigator.mediaDevices.getUserMedia(...)` on non-localhost plain HTTP URLs; Railway serves HTTPS automatically.
 5. **Persist `instance/`** — Mount a persistent volume to `PHONEDETECT_DATA_DIR` so snapshots, reviews, and shift history survive restarts.
 6. **Security** — Set a strong `SECRET_KEY` environment variable and place the app behind authentication if exposing it publicly.
+
+---
+
+## Recent Changes (Production & Dependency Cleanup)
+
+- **Proper `requirements.txt`** — Added grouped, Python 3.12+ compatible version ranges (`Flask`, `Werkzeug`, `gunicorn`, `numpy`, `onnxruntime`, `opencv-python-headless`, `Pillow`) without `torch`/`ultralytics` bloat or GUI OpenCV (`libGL.so.1`).
+- **Added `requirements-dev.txt`** — Separated local test dependency (`pytest`) and optional model-export packages (`ultralytics`, `onnx`, `onnxslim`) from production installs.
+- **Switched default inference to ONNX Runtime** — Exported `model/best_100-epoches.pt` → `model/best_100-epoches.onnx` (`12.1 MB`, `imgsz=320`, `simplify=True`) with `DETECTOR_MODE=onnx` fail-fast support.
+- **Added Railway deployment configs** — `Procfile`, `railway.json` (start command + `/api/health`), and `.python-version` (`3.12`).
